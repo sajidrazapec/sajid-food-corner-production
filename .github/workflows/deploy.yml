@@ -1,0 +1,108 @@
+name: Deploy (Vercel)
+
+# main      -> production (customer + admin, each its own Vercel project)
+# pull req  -> preview URLs
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  CSP_MODE: ${{ vars.CSP_MODE || 'report-only' }}
+  SITE_URL_CUSTOMER: ${{ vars.SITE_URL_CUSTOMER }}
+  SITE_URL_ADMIN: ${{ vars.SITE_URL_ADMIN }}
+  ANDROID_PACKAGE: ${{ vars.ANDROID_PACKAGE }}
+  ANDROID_SHA256: ${{ vars.ANDROID_SHA256 }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+          retention-days: 7
+
+  deploy:
+    needs: build
+    # Fork PRs get no secrets, so skip them.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        site: [customer, admin]
+    # Add "required reviewers" to production-admin in repo Settings -> Environments.
+    environment: ${{ github.event_name == 'pull_request' && 'preview' || format('production-{0}', matrix.site) }}
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      PROJECT_ID: ${{ matrix.site == 'customer' && secrets.VERCEL_PROJECT_ID_CUSTOMER || secrets.VERCEL_PROJECT_ID_ADMIN }}
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+      - name: Check secrets
+        run: |
+          for v in VERCEL_TOKEN VERCEL_ORG_ID PROJECT_ID; do
+            if [ -z "${!v}" ]; then echo "::error::Missing secret for $v (see docs/DEPLOYMENT.md step 4)"; exit 1; fi
+          done
+
+      - name: Link project
+        run: |
+          mkdir -p dist/${{ matrix.site }}/.vercel
+          printf '{"projectId":"%s","orgId":"%s"}' "$PROJECT_ID" "$VERCEL_ORG_ID" > dist/${{ matrix.site }}/.vercel/project.json
+
+      - name: Deploy
+        id: deploy
+        working-directory: dist/${{ matrix.site }}
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then FLAG=""; else FLAG="--prod"; fi
+          URL=$(npx --yes vercel@latest deploy $FLAG --yes --token "$VERCEL_TOKEN" | tail -n1)
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "Deployed ${{ matrix.site }}: $URL" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Smoke test (production only)
+        if: github.event_name != 'pull_request'
+        run: |
+          URL="${{ matrix.site == 'customer' && vars.SITE_URL_CUSTOMER || vars.SITE_URL_ADMIN }}"
+          if [ -z "$URL" ]; then URL="${{ steps.deploy.outputs.url }}"; fi
+          echo "Testing $URL"
+          sleep 10
+          curl -fsS -o /dev/null "$URL/"
+          curl -fsSI "$URL/" | grep -i '^x-content-type-options: nosniff'
+          curl -fsS "$URL/manifest.webmanifest" >/dev/null 2>&1 || curl -fsS "$URL/admin.webmanifest" >/dev/null
+          curl -fsS "$URL/sw.js" | grep -q "sfc-${{ matrix.site }}"
+
+      - name: Comment preview URL
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            github.rest.issues.createComment({
+              owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number,
+              body: `Preview (${{ matrix.site }}): ${{ steps.deploy.outputs.url }}`
+            })

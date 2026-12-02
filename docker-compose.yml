@@ -1,0 +1,9 @@
+# Local production-like preview:  docker compose up --build
+# customer -> http://localhost:8080   admin -> http://localhost:8081
+services:
+  customer:
+    build: { context: ., args: { SITE: customer } }
+    ports: ["8080:8080"]
+  admin:
+    build: { context: ., args: { SITE: admin } }
+    ports: ["8081:8080"]

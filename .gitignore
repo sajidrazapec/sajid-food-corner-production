@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.vercel/
+.lighthouseci/
+.env
+.env.*
+*.keystore
+*.jks
+*.aab
+*.apk
+.DS_Store

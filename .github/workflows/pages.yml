@@ -1,0 +1,35 @@
+name: Deploy customer site to GitHub Pages (optional)
+
+# Free alternative to Vercel for the PUBLIC customer site only. GitHub Pages
+# cannot set security headers, and the admin site should never go on a public
+# Pages URL. Run manually: Actions -> this workflow -> Run workflow.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm test
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/customer
+      - id: deployment
+        uses: actions/deploy-pages@v4

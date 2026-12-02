@@ -1,0 +1,15 @@
+{
+  "name": "sajid-food-corner",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Sajid Food Corner - restaurant ordering PWA (customer site + owner admin site)",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "validate": "node scripts/validate.mjs",
+    "test": "npm run build && npm run validate",
+    "serve:customer": "node scripts/serve.mjs dist/customer 8080",
+    "serve:admin": "node scripts/serve.mjs dist/admin 8081"
+  }
+}

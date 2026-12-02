@@ -1,0 +1,27 @@
+name: Release
+
+# git tag v1.2.0 && git push --tags  -> GitHub Release with downloadable site zips
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm test
+      - run: |
+          cd dist/customer && zip -qr ../../customer-site.zip . && cd ../admin && zip -qr ../../admin-site.zip .
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            customer-site.zip
+            admin-site.zip
