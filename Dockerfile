@@ -1,7 +1,7 @@
 # Self-hosting option (VPS, Cloud Run, Fly.io, etc). One image per site:
 #   docker build --build-arg SITE=customer -t sfc-customer .
 #   docker build --build-arg SITE=admin    -t sfc-admin .
-FROM node:22-alpine AS build
+FROM node:25-alpine AS build
 WORKDIR /app
 ARG CSP_MODE=report-only
 ENV CSP_MODE=$CSP_MODE
