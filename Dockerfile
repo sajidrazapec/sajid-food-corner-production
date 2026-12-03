@@ -10,7 +10,7 @@ COPY scripts ./scripts
 COPY src ./src
 RUN node scripts/build.mjs && node scripts/validate.mjs
 
-FROM nginxinc/nginx-unprivileged:1.27-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
 ARG SITE=customer
 COPY --from=build /app/dist/${SITE} /usr/share/nginx/html
 COPY --from=build /app/dist/_config/${SITE}.headers.conf /etc/nginx/snippets/security-headers.conf
