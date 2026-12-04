@@ -13,9 +13,3 @@
     "serve:admin": "node scripts/serve.mjs dist/admin 8081"
   }
 }
-git merge origin/production-setup --allow-unrelated-histories
-* @sajidrazapec
-/.github/ @sajidrazapec
-git checkout main
-git reset --hard product
-git push --force origin main
